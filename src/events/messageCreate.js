@@ -295,6 +295,7 @@ export default {
 				}
 				continue;
 			}
+            if (!choice?.content?.trim) console.log(choice);
 			return choice?.content?.trim() || "I couldn't generate a response.";
 		}
 	},
