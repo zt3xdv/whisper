@@ -29,6 +29,7 @@ export default {
 	},
 	
 	tools: [{
+
 		name: "webSearch",
 		description: "Make a web search to get detailed information.",
 		parameters: {
@@ -87,21 +88,18 @@ export default {
 				const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36', Accept: 'application/json' }, cache: 'no-store' });
 				return res.ok ? res.json() : null;
 			};
-			const [status, incidents] = await Promise.all([getJson(`${baseUrl}/status`), getJson(`${baseUrl}/status/incidents`)]);
+			const [
+                status,
+                incidents
+            ] = await Promise.all([  
+                getJson(`${baseUrl}/status`),
+                getJson(`${baseUrl}/status/incidents`)
+            ]);
 			if (!status) throw new Error('Failed to fetch Wispbyte status');
 			const nodes = status.nodes || [];
 			return {
 				timestamp: new Date().toISOString(),
-				summary: {
-					overall: status.summary?.overall,
-					online: nodes.filter(n => n.status === 'online').length,
-					offline: nodes.filter(n => n.status === 'offline').length,
-					degraded: nodes.filter(n => n.status === 'degraded').length,
-					total: nodes.length,
-					lastCheckedAt: status.summary?.lastCheckedAt,
-					uptime30dFree: status.summary?.uptime30dFree,
-					uptime30dPremium: status.summary?.uptime30dPremium
-				},
+				summary: status.summary,
 				offlineNodes: nodes.filter(n => n.status === 'offline').map(n => ({ id: n.id, name: n.friendlyName, lastError: n.lastError })).slice(0, 5),
 				degradedNodes: nodes.filter(n => n.status === 'degraded').map(n => ({ id: n.id, name: n.friendlyName, lastError: n.lastError })).slice(0, 5),
 				activeIncidents: (incidents?.active || []).map(i => ({ id: i.id, title: i.title, impact: i.impact, status: i.status, startedAt: i.startedAt, resolvedAt: i.resolvedAt, components: i.components, updates: i.updates?.map(u => ({ message: u.message, createdAt: u.createdAt, status: u.status })) })),
