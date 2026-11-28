@@ -20,7 +20,7 @@ export default {
       required: false,
     },
     {
-      name: "messageId",
+      name: "messageid",
       description: "Message ID to reference for context (requires channel)",
       type: ApplicationCommandOptionType.String,
       required: false,
@@ -122,7 +122,7 @@ export default {
       ]);
 
       // Optional message ID for context
-      const messageId = interaction.options.getString("messageId");
+      const messageId = interaction.options.getString("messageid");
       let combinedInstructions = instructions;
       
       if (messageId) {
