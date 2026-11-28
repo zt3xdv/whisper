@@ -124,6 +124,7 @@ export default {
       // Optional message ID for context
       const messageId = interaction.options.getString("messageid");
       let combinedInstructions = instructions;
+      let referencedMessage = null;
       
       if (messageId) {
         if (!targetChannel) {
@@ -139,7 +140,7 @@ export default {
           });
         }
         
-        const referencedMessage = await targetChannel.messages.fetch(messageId).catch(() => null);
+        referencedMessage = await targetChannel.messages.fetch(messageId).catch(() => null);
         if (!referencedMessage) {
           return await interaction.editReply({
             components: [{
