@@ -17,11 +17,11 @@ export default {
       description: "Channel to send the response in",
       type: ApplicationCommandOptionType.Channel,
       channelTypes: [ChannelType.GuildText, ChannelType.GuildVoice, ChannelType.GuildStageVoice],
-      required: false,
+      required: true,
     },
     {
       name: "messageid",
-      description: "Message ID to reference for context (requires channel)",
+      description: "Message ID to reference for context (optional)",
       type: ApplicationCommandOptionType.String,
       required: false,
     },
@@ -30,7 +30,7 @@ export default {
 
   async execute(interaction) {
     const instructions = interaction.options.getString("instructions", true);
-    const targetChannel = interaction.options.getChannel("channel") || interaction.channel;
+    const targetChannel = interaction.options.getChannel("channel", true);
 
     const botMember = interaction.guild.members.me;
     const botPermissions = targetChannel.permissionsFor(botMember);
