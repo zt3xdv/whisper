@@ -36,7 +36,7 @@ export default {
           message.client.db.get("systemPrompt")
         ]);
         
-        await this.client.aiService.triggerAI(
+        await message.client.aiService.triggerAI(
           message.channel,
           message.content,
           message.guild,
