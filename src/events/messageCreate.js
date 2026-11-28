@@ -42,7 +42,8 @@ export default {
           message.guild,
           systemPrompt,
           maxContextMessages,
-          maxMessageLength
+          maxMessageLength,
+          message
         );
         return;
       } catch (error) {

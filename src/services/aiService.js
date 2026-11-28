@@ -263,8 +263,12 @@ export class AIService {
     }
   }
 
-  async sendAiAnswer(answer, targetChannel) {
+  async sendAiAnswer(answer, targetChannel, replyToMessage = null) {
     if (!answer) return null;
+    const sendOptions = {
+      content: answer,
+      allowedMentions: { parse: ["users"] }
+    };
     if (answer.includes("%tts%")) {
       const ttsText = answer.replace("%tts%", "").trim();
       if (!ttsText) return null;
@@ -278,25 +282,21 @@ export class AIService {
           outputFormat: "opus_48000_192"
         });
         const buffer = Buffer.from(audio.audioBase64, "base64");
-        const replyMessage = await targetChannel.send({
-          files: [{
-            attachment: buffer,
-            name: "tts.opus"
-          }]
-        });
-        this.setTts(replyMessage.id, ttsText);
-        return replyMessage;
+        sendOptions.files = [{ attachment: buffer, name: "tts.opus" }];
       } catch (error) {
         console.error("TTS error:", error);
-        return await targetChannel.send({ content: ttsText });
+        sendOptions.content = ttsText;
+        delete sendOptions.files;
       }
     }
-    return targetChannel.send({
-      content: answer,
-      allowedMentions: {
-        parse: ["users"]
-      }
-    });
+    if (replyToMessage) {
+      const replyMessage = await replyToMessage.reply(sendOptions);
+      if (sendOptions.files) this.setTts(replyMessage.id, sendOptions.content);
+      return replyMessage;
+    }
+    const sentMessage = await targetChannel.send(sendOptions);
+    if (sendOptions.files) this.setTts(sentMessage.id, sendOptions.content);
+    return sentMessage;
   }
 
   async buildContext(guild, targetChannel, maxContextMessages, maxMessageLength) {
@@ -361,7 +361,7 @@ export class AIService {
     return parts.join("\n");
   }
 
-  async triggerAI(targetChannel, instructions, guild, systemPrompt, maxContextMessages, maxMessageLength) {
+  async triggerAI(targetChannel, instructions, guild, systemPrompt, maxContextMessages, maxMessageLength, replyToMessage = null) {
     targetChannel.sendTyping().catch(() => {});
     const interval = setInterval(() => targetChannel.sendTyping().catch(() => {}), 3500);
 
@@ -370,7 +370,7 @@ export class AIService {
       const lastContent = truncateByChars(formatMentionsInContent(instructions, { guild }), maxMessageLength);
 
       const answer = await this.getAiResponse(systemPrompt, context, lastContent);
-      await this.sendAiAnswer(answer, targetChannel);
+      await this.sendAiAnswer(answer, targetChannel, replyToMessage);
 
       return true;
     } finally {
