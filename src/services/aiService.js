@@ -1,4 +1,4 @@
-import config from "../../../config.json" with { type: "json" };
+import config from "../../config.json" with { type: "json" };
 import { Settings } from "../services/settings.js";
 import { truncateByChars, formatMentionsInContent } from "../utils/utils.js";
 
