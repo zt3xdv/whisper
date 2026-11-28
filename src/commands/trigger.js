@@ -19,6 +19,12 @@ export default {
       channelTypes: [ChannelType.GuildText, ChannelType.GuildVoice, ChannelType.GuildStageVoice],
       required: false,
     },
+    {
+      name: "messageId",
+      description: "Message ID to reference for context (requires channel)",
+      type: ApplicationCommandOptionType.String,
+      required: false,
+    },
   ],
   permissions: ["staff"],
 
@@ -115,13 +121,49 @@ export default {
         interaction.client.db.get("systemPrompt")
       ]);
 
+      // Optional message ID for context
+      const messageId = interaction.options.getString("messageId");
+      let combinedInstructions = instructions;
+      
+      if (messageId) {
+        if (!targetChannel) {
+          return await interaction.editReply({
+            components: [{
+              type: ComponentType.Container,
+              components: [{
+                type: ComponentType.TextDisplay,
+                content: `${emojis.exclamation} You must specify a channel when providing a message ID`
+              }]
+            }],
+            flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral
+          });
+        }
+        
+        const referencedMessage = await targetChannel.messages.fetch(messageId).catch(() => null);
+        if (!referencedMessage) {
+          return await interaction.editReply({
+            components: [{
+              type: ComponentType.Container,
+              components: [{
+                type: ComponentType.TextDisplay,
+                content: `${emojis.exclamation} Message not found in that channel`
+              }]
+            }],
+            flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral
+          });
+        }
+        
+        combinedInstructions = `${instructions}\n\nReferenced message: ${referencedMessage.content}`;
+      }
+
       await interaction.client.aiService.triggerAI(
         targetChannel,
-        instructions,
+        combinedInstructions,
         interaction.guild,
         systemPrompt,
         maxContextMessages,
-        maxMessageLength
+        maxMessageLength,
+        referencedMessage
       );
 
       await interaction.client.auditLogService.add(guildId, interaction.user.toString(), `Used /trigger command on ${targetChannel.toString()} with instructions: ${instructions}`);

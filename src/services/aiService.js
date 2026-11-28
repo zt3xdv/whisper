@@ -299,8 +299,13 @@ export class AIService {
     return sentMessage;
   }
 
-  async buildContext(guild, targetChannel, maxContextMessages, maxMessageLength) {
-    const fetched = await targetChannel.messages.fetch({ limit: maxContextMessages });
+  async buildContext(guild, targetChannel, maxContextMessages, maxMessageLength, beforeMessage = null) {
+    let fetched;
+    if (beforeMessage) {
+      fetched = await targetChannel.messages.fetch({ limit: maxContextMessages, before: beforeMessage.id });
+    } else {
+      fetched = await targetChannel.messages.fetch({ limit: maxContextMessages });
+    }
     const messages = [...fetched.values()].sort((a, b) => a.createdTimestamp - b.createdTimestamp);
     const messagesById = new Map(messages.map(msg => [msg.id, msg]));
     const uniqueAuthorIds = [
@@ -366,7 +371,7 @@ export class AIService {
     const interval = setInterval(() => targetChannel.sendTyping().catch(() => {}), 3500);
 
     try {
-      const context = await this.buildContext(guild, targetChannel, maxContextMessages, maxMessageLength);
+      const context = await this.buildContext(guild, targetChannel, maxContextMessages, maxMessageLength, replyToMessage);
       const lastContent = truncateByChars(formatMentionsInContent(instructions, { guild }), maxMessageLength);
 
       const answer = await this.getAiResponse(systemPrompt, context, lastContent);
