@@ -1,7 +1,7 @@
 import { ComponentType, ButtonStyle, MessageFlags, SeparatorSpacingSize } from "discord.js";
-import { Settings } from "../settings.js";
-import { checkPermission } from "../permissions.js";
-import { emojis } from "../emojis.js"
+import { Settings } from "../../services/settings.js";
+import { checkPermission } from "../../utils/permissions.js";
+import { emojis } from "../../utils/emojis.js"
 
 export async function buildComponentsV2(client, user, currentPage, itemsPerPage, guildId = null) {
   const startIndex = currentPage * itemsPerPage;

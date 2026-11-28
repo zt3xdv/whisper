@@ -1,5 +1,4 @@
 import { MessageFlags, ComponentType, ApplicationCommandOptionType } from "discord.js";
-import { addAuditLog } from "../utils/utils.js";
 import { emojis } from "../utils/emojis.js";
 
 export default {
@@ -18,7 +17,7 @@ export default {
   async execute(interaction) {
     const text = interaction.options.getString("text", true);
     await interaction.channel.send({ content: text });
-    await addAuditLog(interaction.client.db, interaction.guildId, interaction.user.toString(), `Used /say command on ${interaction.channel.toString()} with content: ${text}`);
+    await interaction.client.auditLogService.add(interaction.guildId, interaction.user.toString(), `Used /say command on ${interaction.channel.toString()} with content: ${text}`);
     
     return await interaction.reply({
       components: [

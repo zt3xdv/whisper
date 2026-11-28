@@ -52,14 +52,13 @@ export default {
       const auth = interaction.options.getString('authorization') ?? null;
       const maxTokens = interaction.options.getInteger('maxtokens');
 
-      // client.events.eventId is the event default export
-      interaction.client.events.messageCreate.setEphemeralAiProvider(url, auth, model, maxTokens);
+      interaction.client.aiService.setEphemeralAiProvider(url, auth, model, maxTokens);
       interaction.reply({
         content: `${emojis.correct} Changed AI provider. This will reset on restart or failed response`,
         flags: MessageFlags.Ephemeral
       });
     } else if (subcommand === 'reset') {
-      interaction.client.events.messageCreate.resetEphemeralAiProvider();
+      interaction.client.aiService.resetEphemeralAiProvider();
       interaction.reply({
         content: `${emojis.correct} Reseted AI provider to default`,
         flags: MessageFlags.Ephemeral

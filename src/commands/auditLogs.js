@@ -1,6 +1,6 @@
-import { MessageFlags, ComponentType } from "discord.js";
-import { buildAuditLogComponents } from "../utils/auditLogs/renderComponents.js";
+import { MessageFlags } from "discord.js";
 import { emojis } from "../utils/emojis.js";
+import { buildAuditLogComponents } from "../components/auditLogs/renderComponents.js";
 
 export default {
   name: "audit-logs",
@@ -10,7 +10,7 @@ export default {
   async execute(interaction) {
     const itemsPerPage = 5;
     
-    const logs = (await interaction.client.db.get(`auditlogs_${interaction.guildId}`)) || []
+    const logs = await interaction.client.auditLogService.get(interaction.guildId);
     const totalPages = Math.ceil(logs.length / itemsPerPage);
     
     if (logs.length === 0) {

@@ -1,5 +1,5 @@
 import { MessageFlags, ComponentType, ButtonStyle, SeparatorSpacingSize } from "discord.js";
-import { emojis } from "../emojis.js";
+import { emojis } from "../../utils/emojis.js";
 
 export function buildAuditLogComponents(currentPage, itemsPerPage, logs, totalPages) {
   const sortedLogs = [...logs].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));

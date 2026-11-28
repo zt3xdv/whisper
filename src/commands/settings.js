@@ -1,7 +1,7 @@
 import { ComponentType, MessageFlags } from "discord.js";
-import { Settings } from "../utils/settings.js";
-import { buildComponentsV2 } from "../utils/settings/renderComponents.js";
-import { createEditModal } from "../utils/settings/modal.js";
+import { Settings } from "../services/settings.js";
+import { buildComponentsV2 } from "../components/settings/renderComponents.js";
+import { createEditModal } from "../components/settings/modal.js";
 import { checkPermission } from "../utils/permissions.js";
 import { emojis } from "../utils/emojis.js";
 

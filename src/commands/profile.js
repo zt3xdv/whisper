@@ -1,6 +1,6 @@
 import { PermissionFlagsBits, MessageFlags, ComponentType, ApplicationCommandOptionType } from "discord.js";
 import { emojis } from "../utils/emojis.js";
-import { Settings } from "../utils/settings.js";
+import { Settings } from "../services/settings.js";
 import config from "../../config.json" with { type: "json" };
 
 export default {
