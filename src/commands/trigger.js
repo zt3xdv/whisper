@@ -7,17 +7,17 @@ export default {
   description: "Trigger the Whisper AI to respond",
   options: [
     {
-      name: "instructions",
-      description: "Instructions for the AI response",
-      type: ApplicationCommandOptionType.String,
-      required: true,
-    },
-    {
       name: "channel",
       description: "Channel to send the response in",
       type: ApplicationCommandOptionType.Channel,
       channelTypes: [ChannelType.GuildText, ChannelType.GuildVoice, ChannelType.GuildStageVoice],
       required: true,
+    },
+    {
+      name: "instructions",
+      description: "Instructions for the AI response",
+      type: ApplicationCommandOptionType.String,
+      required: false,
     },
     {
       name: "messageid",
@@ -29,7 +29,7 @@ export default {
   permissions: ["staff"],
 
   async execute(interaction) {
-    const instructions = interaction.options.getString("instructions", true);
+    const instructions = interaction.options.getString("instructions") || "Respond naturally to the conversation";
     const targetChannel = interaction.options.getChannel("channel", true);
 
     const botMember = interaction.guild.members.me;
