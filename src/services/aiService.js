@@ -265,10 +265,10 @@ export class AIService {
 
   async sendAiAnswer(answer, targetChannel, replyToMessage = null) {
     if (!answer) return null;
-    const sendOptions = {
-      content: answer,
-      allowedMentions: { parse: ["users"] }
-    };
+
+    let content = answer;
+    let files;
+
     if (answer.includes("%tts%")) {
       const ttsText = answer.replace("%tts%", "").trim();
       if (!ttsText) return null;
@@ -282,20 +282,20 @@ export class AIService {
           outputFormat: "opus_48000_192"
         });
         const buffer = Buffer.from(audio.audioBase64, "base64");
-        sendOptions.files = [{ attachment: buffer, name: "tts.opus" }];
+        files = [{ attachment: buffer, name: "tts.opus" }];
+        content = ttsText.split("\n").map(line => `-# ${line}`).join("\n");
       } catch (error) {
         console.error("TTS error:", error);
-        sendOptions.content = ttsText;
-        delete sendOptions.files;
+        content = ttsText;
       }
     }
-    if (replyToMessage) {
-      const replyMessage = await replyToMessage.reply(sendOptions);
-      if (sendOptions.files) this.setTts(replyMessage.id, sendOptions.content);
-      return replyMessage;
-    }
-    const sentMessage = await targetChannel.send(sendOptions);
-    if (sendOptions.files) this.setTts(sentMessage.id, sendOptions.content);
+
+    const sendOptions = { content, allowedMentions: { parse: ["users"] }, files };
+    const sentMessage = replyToMessage
+      ? await replyToMessage.reply(sendOptions)
+      : await targetChannel.send(sendOptions);
+
+    if (files) this.setTts(sentMessage.id, content);
     return sentMessage;
   }
 
