@@ -32,8 +32,8 @@ export default {
         message.channel.sendTyping().catch(() => {});
         interval = setInterval(() => message.channel.sendTyping().catch(() => {}), 3500);
         const [maxContextMessages, maxMessageLength, systemPrompt] = await Promise.all([
-          Settings.get(null, null, "maxContextMessages"),
-          Settings.get(null, null, "maxMessageLength"),
+          Settings.get(null, null, "maxContextMessages", guildId),
+          Settings.get(null, null, "maxMessageLength", guildId),
           db.getSystemPrompt(guildId)
         ]);
         

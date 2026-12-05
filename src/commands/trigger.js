@@ -117,8 +117,8 @@ export default {
       await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
       const [maxContextMessages, maxMessageLength, systemPrompt] = await Promise.all([
-        Settings.get(null, null, "maxContextMessages"),
-        Settings.get(null, null, "maxMessageLength"),
+        Settings.get(null, null, "maxContextMessages", guildId),
+        Settings.get(null, null, "maxMessageLength", guildId),
         db.getSystemPrompt(guildId)
       ]);
 
