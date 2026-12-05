@@ -46,7 +46,7 @@ export class Settings {
       max: 70,
       defaultValue: 30,
       required: true,
-      global: true,
+      guild: true,
       permissions: ["staff"],
       name: "Max Context Messages",
       description: "How much messages can Whisper read since last message"
@@ -58,7 +58,7 @@ export class Settings {
       max: 600,
       defaultValue: 500,
       required: true,
-      global: true,
+      guild: true,
       permissions: ["staff"],
       name: "Max Message Length",
       description: "Max length of the messages that Whisper will read"
