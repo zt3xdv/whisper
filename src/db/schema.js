@@ -81,6 +81,16 @@ export const guildPermission = sqliteTable("guild_permission", {
   guildIdIdx: index("guild_permission_guild_id_idx").on(table.guildId),
 }));
 
+export const autorole = sqliteTable("autorole", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  guildId: text("guild_id").notNull(),
+  roleId: text("role_id").notNull(),
+  createdAt: integer("created_at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
+}, (table) => ({
+  guildIdRoleId: uniqueIndex("autorole_guild_id_role_id_idx").on(table.guildId, table.roleId),
+  guildIdIdx: index("autorole_guild_id_idx").on(table.guildId),
+}));
+
 export const schema = {
   userSetting,
   guildSetting,
@@ -90,4 +100,5 @@ export const schema = {
   guildTtsConfig,
   guildWebSearchConfig,
   guildPermission,
+  autorole,
 };

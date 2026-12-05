@@ -335,6 +335,40 @@ export class DatabaseService {
     await ormDb.delete(schema.guildPermission).where(eq(schema.guildPermission.id, id));
     return null;
   }
+
+  // Autorole
+  async getAutoroles(guildId) {
+    return ormDb
+      .select()
+      .from(schema.autorole)
+      .where(eq(schema.autorole.guildId, guildId));
+  }
+
+  async createAutorole(guildId, roleId) {
+    const [created] = await ormDb
+      .insert(schema.autorole)
+      .values({ guildId, roleId, createdAt: new Date() })
+      .returning();
+
+    return created;
+  }
+
+  async deleteAutorole(guildId, roleId) {
+    await ormDb
+      .delete(schema.autorole)
+      .where(
+        and(
+          eq(schema.autorole.guildId, guildId),
+          eq(schema.autorole.roleId, roleId)
+        )
+      );
+    return null;
+  }
+
+  async deleteAutoroleById(id) {
+    await ormDb.delete(schema.autorole).where(eq(schema.autorole.id, id));
+    return null;
+  }
 }
 
 export const db = new DatabaseService();

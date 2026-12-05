@@ -76,6 +76,14 @@ CREATE TABLE IF NOT EXISTS guild_permission (
   created_at INTEGER NOT NULL
 );
 CREATE UNIQUE INDEX IF NOT EXISTS guild_permission_guild_id_target_type_target_id_permission_idx ON guild_permission(guild_id, target_type, target_id, permission);
+
+CREATE TABLE IF NOT EXISTS autorole (
+  id TEXT PRIMARY KEY,
+  guild_id TEXT NOT NULL,
+  role_id TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS autorole_guild_id_role_id_idx ON autorole(guild_id, role_id);
 `;
 
 sqlite.exec(createTables);
