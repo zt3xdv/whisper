@@ -1,4 +1,3 @@
-import config from "../../config.json" with { type: "json" };
 import { Settings } from "../services/settings.js";
 import { db } from "../utils/db.js";
 import { truncateByChars, formatMentionsInContent } from "../utils/utils.js";
@@ -8,15 +7,6 @@ export class AIService {
     this.client = client;
     this.maxToolCalls = 5;
     this.ttsCache = new Map();
-
-    this.defaultEphemeralConfig = {
-      url: config.ai.url,
-      authorization: config.ai.token,
-      model: config.ai.model,
-      maxTokens: config.ai.maxTokens
-    };
-
-    this.ephemeralAiProvider = { ...this.defaultEphemeralConfig };
 
     this.tools = [{
       name: "webSearch",
@@ -38,11 +28,12 @@ export class AIService {
           throw new Error("Query argument is needed for web search.");
         }
 
-        let webSearchToken = config.webSearch.token;
-        if (guildId) {
-          const configs = await this.getGuildConfigs(guildId);
-          webSearchToken = configs?.webSearchConfig?.token ?? config.webSearch.token;
-        }
+        if (!guildId) return { success: false, error: "No guild ID provided" };
+
+        const configs = await this.getGuildConfigs(guildId);
+        const webSearchToken = configs?.webSearchConfig?.token;
+
+        if (!webSearchToken) return { success: false, error: "No web search token configured" };
 
         const res = await fetch("https://api.tavily.com/search", {
           method: "POST",
@@ -110,20 +101,6 @@ export class AIService {
     }];
   }
 
-  setEphemeralAiProvider(url, authorization, model, maxTokens) {
-    this.ephemeralAiProvider = {
-      url,
-      authorization: authorization?.trim?.() || null,
-      model,
-      maxTokens: maxTokens ?? 512,
-      isCustom: true
-    };
-  }
-
-  resetEphemeralAiProvider() {
-    this.ephemeralAiProvider = { ...this.defaultEphemeralConfig };
-  }
-
   async getGuildConfigs(guildId) {
     if (!guildId) return null;
     const [aiConfig, ttsConfig, webSearchConfig] = await Promise.all([
@@ -135,21 +112,19 @@ export class AIService {
   }
 
   async fetchAiCompletion(messages, guildId = null) {
-    let aiConfig = null;
-    if (guildId && !this.ephemeralAiProvider.isCustom) {
-      const configs = await this.getGuildConfigs(guildId);
-      aiConfig = configs?.aiConfig;
+    if (!guildId) return null;
+
+    const configs = await this.getGuildConfigs(guildId);
+    const aiConfig = configs?.aiConfig;
+
+    if (!aiConfig?.url || !aiConfig?.model || !aiConfig?.token) {
+      return null;
     }
 
-    const url = aiConfig?.url ?? this.ephemeralAiProvider.url;
-    const authorization = aiConfig?.token ?? this.ephemeralAiProvider.authorization;
-    const model = aiConfig?.model ?? this.ephemeralAiProvider.model;
-    const maxTokens = aiConfig?.maxTokens ?? this.ephemeralAiProvider.maxTokens;
-
     const requestBody = {
-      model,
+      model: aiConfig.model,
       messages,
-      max_tokens: maxTokens,
+      max_tokens: aiConfig.maxTokens ?? 512,
       temperature: 0.6,
       tools: this.tools.map(({ name, description, parameters }) => ({
         type: "function",
@@ -163,34 +138,19 @@ export class AIService {
     const fetchOptions = {
       method: "POST",
       headers: {
-        ...(authorization && { Authorization: `Bearer ${authorization}` }),
+        Authorization: `Bearer ${aiConfig.token}`,
         "Content-Type": "application/json"
       },
       body: JSON.stringify(requestBody),
       signal: AbortSignal.timeout(60_000)
     };
-    if (!this.ephemeralAiProvider.isCustom) {
-      const response = await fetch(url, fetchOptions);
-      if (!response.ok) {
-        const text = await response.text().catch(() => "");
-        throw new Error(`Request failed: ${response.status} ${text}`.trim());
-      }
-      return response.json();
+
+    const response = await fetch(aiConfig.url, fetchOptions);
+    if (!response.ok) {
+      const text = await response.text().catch(() => "");
+      throw new Error(`Request failed: ${response.status} ${text}`.trim());
     }
-    try {
-      const response = await fetch(url, fetchOptions);
-      if (response.ok) return response.json();
-      console.warn("Failed to fetch from custom URL, resetting to default and retrying");
-      this.resetEphemeralAiProvider();
-      return this.fetchAiCompletion(messages, guildId);
-    } catch (error) {
-      if (error?.name === "TimeoutError") {
-        console.warn("Custom URL timed out, resetting to default and retrying");
-        this.resetEphemeralAiProvider();
-        return this.fetchAiCompletion(messages, guildId);
-      }
-      throw error;
-    }
+    return response.json();
   }
 
   async getAiResponse(systemPrompt, context, lastMessage, guildId = null) {
@@ -220,6 +180,7 @@ export class AIService {
     let executedToolCalls = 0;
     while (true) {
       const data = await this.fetchAiCompletion(messages, guildId);
+      if (!data) return null;
       const choice = data.choices?.[0]?.message;
       const toolCalls = choice?.tool_calls ?? [];
       if (toolCalls.length && executedToolCalls < this.maxToolCalls) {
@@ -299,25 +260,32 @@ export class AIService {
     if (answer.includes("%tts%")) {
       const ttsText = answer.replace("%tts%", "").trim();
       if (!ttsText) return null;
-      try {
-        let ttsToken = config.tts.token;
-        if (guildId) {
-          const configs = await this.getGuildConfigs(guildId);
-          ttsToken = configs?.ttsConfig?.token ?? config.tts.token;
+
+      if (guildId) {
+        const configs = await this.getGuildConfigs(guildId);
+        const ttsToken = configs?.ttsConfig?.token;
+
+        if (ttsToken) {
+          try {
+            const { ElevenLabsClient } = await import("@elevenlabs/elevenlabs-js");
+            const ttsClient = new ElevenLabsClient({ apiKey: ttsToken });
+            const audio = await ttsClient.textToSpeech.convertWithTimestamps("vJVaGoR08pdjX0q5ndke", {
+              text: ttsText,
+              languageCode: "en",
+              modelId: "eleven_flash_v2_5",
+              outputFormat: "opus_48000_192"
+            });
+            const buffer = Buffer.from(audio.audioBase64, "base64");
+            files = [{ attachment: buffer, name: "tts.opus" }];
+            content = ttsText.split("\n").map(line => `-# ${line}`).join("\n");
+          } catch (error) {
+            console.error("TTS error:", error);
+            content = ttsText;
+          }
+        } else {
+          content = ttsText;
         }
-        const { ElevenLabsClient } = await import("@elevenlabs/elevenlabs-js");
-        const ttsClient = new ElevenLabsClient({ apiKey: ttsToken });
-        const audio = await ttsClient.textToSpeech.convertWithTimestamps("vJVaGoR08pdjX0q5ndke", {
-          text: ttsText,
-          languageCode: "en",
-          modelId: "eleven_flash_v2_5",
-          outputFormat: "opus_48000_192"
-        });
-        const buffer = Buffer.from(audio.audioBase64, "base64");
-        files = [{ attachment: buffer, name: "tts.opus" }];
-        content = ttsText.split("\n").map(line => `-# ${line}`).join("\n");
-      } catch (error) {
-        console.error("TTS error:", error);
+      } else {
         content = ttsText;
       }
     }
@@ -400,6 +368,8 @@ export class AIService {
 
   async triggerAI(targetChannel, instructions, guild, systemPrompt, maxContextMessages, maxMessageLength, replyToMessage = null) {
     const guildId = guild?.id ?? null;
+    if (!guildId) return false;
+
     targetChannel.sendTyping().catch(() => {});
     const interval = setInterval(() => targetChannel.sendTyping().catch(() => {}), 3500);
 
@@ -408,6 +378,8 @@ export class AIService {
       const lastContent = truncateByChars(formatMentionsInContent(instructions, { guild }), maxMessageLength);
 
       const answer = await this.getAiResponse(systemPrompt, context, lastContent, guildId);
+      if (!answer) return false;
+
       await this.sendAiAnswer(answer, targetChannel, replyToMessage, guildId);
 
       return true;
