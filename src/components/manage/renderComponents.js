@@ -1,17 +1,15 @@
 import { ComponentType, ButtonStyle, MessageFlags, SeparatorSpacingSize, TextInputStyle } from "discord.js";
 import { ManageConfig } from "../../services/manage.js";
-import { checkPermission } from "../../utils/permissions.js";
 import { emojis } from "../../utils/emojis.js";
 
 export async function buildManageComponents(user, guildId, currentPage = 0) {
   const itemsPerPage = 5;
-  const isStaff = await checkPermission(user, "staff");
 
   if (currentPage === 0) {
     return buildConfigPage(guildId);
   }
 
-  return buildPermissionsPage(user, guildId, currentPage - 1, itemsPerPage, isStaff);
+  return buildPermissionsPage(user, guildId, currentPage - 1, itemsPerPage);
 }
 
 async function buildConfigPage(guildId) {
@@ -82,7 +80,7 @@ async function buildConfigPage(guildId) {
   return { components: [container], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } };
 }
 
-async function buildPermissionsPage(user, guildId, page, itemsPerPage, isStaff) {
+async function buildPermissionsPage(user, guildId, page, itemsPerPage) {
   const permissions = await ManageConfig.getPermissions(guildId);
   const totalPages = Math.ceil(permissions.length / itemsPerPage) || 1;
   const currentPage = Math.min(page, totalPages - 1);
@@ -108,24 +106,20 @@ async function buildPermissionsPage(user, guildId, page, itemsPerPage, isStaff) 
         content: `**${perm.permission}** • ${perm.targetType === "role" ? `<@&${perm.targetId}>` : `<@${perm.targetId}>`} (${perm.targetType})`
       });
 
-      const actionRow = { type: ComponentType.ActionRow, components: [] };
-
-      if (isStaff) {
-        actionRow.components.push(
-          {
-            type: ComponentType.Button,
-            custom_id: `perm_manage_${perm.id}`,
-            label: "Edit",
-            style: ButtonStyle.Secondary,
-          },
-          {
-            type: ComponentType.Button,
-            custom_id: `perm_delete_${perm.id}`,
-            label: "Delete",
-            style: ButtonStyle.Danger,
-          }
-        );
-      }
+      const actionRow = { type: ComponentType.ActionRow, components: [
+        {
+          type: ComponentType.Button,
+          custom_id: `perm_manage_${perm.id}`,
+          label: "Edit",
+          style: ButtonStyle.Secondary,
+        },
+        {
+          type: ComponentType.Button,
+          custom_id: `perm_delete_${perm.id}`,
+          label: "Delete",
+          style: ButtonStyle.Danger,
+        }
+      ]};
 
       container.components.push(actionRow);
 
@@ -164,14 +158,12 @@ async function buildPermissionsPage(user, guildId, page, itemsPerPage, isStaff) 
     style: ButtonStyle.Secondary,
   });
 
-  if (isStaff) {
-    navRow.components.push({
-      type: ComponentType.Button,
-      custom_id: "perm_create",
-      label: "Create Permission",
-      style: ButtonStyle.Success,
-    });
-  }
+  navRow.components.push({
+    type: ComponentType.Button,
+    custom_id: "perm_create",
+    label: "Create Permission",
+    style: ButtonStyle.Success,
+  });
 
   if (currentPage < totalPages - 1) {
     navRow.components.push({
