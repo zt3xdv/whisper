@@ -1,5 +1,6 @@
 import { Events } from "discord.js";
 import { Settings } from "../services/settings.js";
+import { db } from "../utils/db.js";
 
 export default {
   id: "messageCreate",
@@ -18,9 +19,9 @@ export default {
         
         const guildId = message.guild?.id;
         const [users, channels, roles] = await Promise.all([
-          Settings.get(message.client.db, null, "whitelistedUsers", guildId),
-          Settings.get(message.client.db, null, "whitelistedChannels", guildId),
-          Settings.get(message.client.db, null, "whitelistedRoles", guildId)
+          Settings.get(null, null, "whitelistedUsers", guildId),
+          Settings.get(null, null, "whitelistedChannels", guildId),
+          Settings.get(null, null, "whitelistedRoles", guildId)
         ]);
         if (!channels.includes(message.channel.id)) return;
         
@@ -31,9 +32,9 @@ export default {
         message.channel.sendTyping().catch(() => {});
         interval = setInterval(() => message.channel.sendTyping().catch(() => {}), 3500);
         const [maxContextMessages, maxMessageLength, systemPrompt] = await Promise.all([
-          Settings.get(message.client.db, null, "maxContextMessages"),
-          Settings.get(message.client.db, null, "maxMessageLength"),
-          message.client.db.get("systemPrompt")
+          Settings.get(null, null, "maxContextMessages"),
+          Settings.get(null, null, "maxMessageLength"),
+          db.getSystemPrompt(guildId)
         ]);
         
         await message.client.aiService.triggerAI(

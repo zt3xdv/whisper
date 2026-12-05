@@ -14,9 +14,9 @@ export default {
     
       try {
         if (command.permissions) {
-          const hasPermission = command.permissions.some(permission =>
+          const hasPermission = await Promise.all(command.permissions.map(permission =>
             checkPermission(interaction.member, permission)
-          );
+          )).then(results => results.some(r => r));
 
           if (!hasPermission) {
             return await interaction.reply({

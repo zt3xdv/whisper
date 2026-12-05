@@ -3,12 +3,17 @@ import { Settings } from "../../services/settings.js";
 import { checkPermission } from "../../utils/permissions.js";
 import { emojis } from "../../utils/emojis.js"
 
-export async function buildComponentsV2(client, user, currentPage, itemsPerPage, guildId = null) {
+export async function buildComponentsV2(user, currentPage, itemsPerPage, guildId = null) {
   const startIndex = currentPage * itemsPerPage;
   const endIndex = Math.min(startIndex + itemsPerPage, Settings.settingsDefinitions.length);
-  const userSettings = Settings.settingsDefinitions.filter(setting => 
-    !setting.permissions?.length || setting.permissions.some(p => checkPermission(user, p))
-  );
+  
+  const userSettings = [];
+  for (const setting of Settings.settingsDefinitions) {
+    const hasPerm = setting.permissions?.length ? 
+      await Promise.all(setting.permissions.map(p => checkPermission(user, p))).then(r => r.some(v => v)) : true;
+    if (hasPerm) userSettings.push(setting);
+  }
+  
   const currentSettings = userSettings.slice(startIndex, endIndex);
 
   const container = {
@@ -22,7 +27,7 @@ export async function buildComponentsV2(client, user, currentPage, itemsPerPage,
   };
 
   for (const setting of currentSettings) {
-    const value = await Settings.get(client.db, user.id, setting.key, guildId) ?? null;
+    const value = await Settings.get(null, user.id, setting.key, guildId) ?? null;
 
     container.components.push({
       type: ComponentType.TextDisplay,
@@ -112,9 +117,10 @@ export async function buildComponentsV2(client, user, currentPage, itemsPerPage,
       spacing: SeparatorSpacingSize.Large
     });
     
+    const isStaff = await checkPermission(user, "staff");
     container.components.push({
       type: ComponentType.TextDisplay,
-      content: `-# Page **${currentPage + 1}** of **${Math.ceil(userSettings.length / itemsPerPage)}**${checkPermission(user, "staff") ? " • including staff options" : ""}`
+      content: `-# Page **${currentPage + 1}** of **${Math.ceil(userSettings.length / itemsPerPage)}**${isStaff ? " • including staff options" : ""}`
     });
 
     container.components.push({

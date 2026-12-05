@@ -18,7 +18,7 @@ export default {
     let lastReply;
 
     const updateMessage = async () => {
-      const payload = await buildComponentsV2(interaction.client, user, currentPage, itemsPerPage, interaction.guildId);
+      const payload = await buildComponentsV2(user, currentPage, itemsPerPage, interaction.guildId);
       lastReply = await interaction.editReply(payload);
     };
 
@@ -48,11 +48,10 @@ export default {
         const setting = Settings.settingsDefinitions.find(s => s.key === settingKey);
         if (!setting) return;
 
-        if (setting.permissions?.length && !setting.permissions.some(p => checkPermission(user, p))) {
-          return;
-        }
+        const hasPerm = setting.permissions?.length ? setting.permissions.some(async p => await checkPermission(user, p)) : true;
+        if (!hasPerm) return;
 
-        await Settings.put(interaction.client.db, user.id, setting.key, newValue, interaction.guildId);
+        await Settings.put(null, user.id, setting.key, newValue, interaction.guildId);
         await updateMessage();
       } catch (err) {}
     });
@@ -87,13 +86,12 @@ export default {
           const setting = Settings.settingsDefinitions.find(s => s.key === settingKey);
           if (!setting) return;
 
-          if (setting.permissions?.length && !setting.permissions.some(p => checkPermission(user, p))) {
-            return;
-          }
+          const hasPerm = setting.permissions?.length ? setting.permissions.some(async p => await checkPermission(user, p)) : true;
+          if (!hasPerm) return;
 
-          const currentValue = await Settings.get(interaction.client.db, user.id, setting.key, interaction.guildId);
+          const currentValue = await Settings.get(null, user.id, setting.key, interaction.guildId);
           const newValue = !Boolean(currentValue);
-          await Settings.put(interaction.client.db, user.id, setting.key, newValue, interaction.guildId);
+          await Settings.put(null, user.id, setting.key, newValue, interaction.guildId);
           await updateMessage();
           return;
         }
@@ -103,7 +101,10 @@ export default {
           const setting = Settings.settingsDefinitions.find(s => s.key === settingKey);
           if (!setting) return;
 
-          const currentValue = await Settings.get(interaction.client.db, user.id, setting.key, interaction.guildId);
+          const hasPerm = setting.permissions?.length ? setting.permissions.some(async p => await checkPermission(user, p)) : true;
+          if (!hasPerm) return;
+
+          const currentValue = await Settings.get(null, user.id, setting.key, interaction.guildId);
           await btnInt.reply({
             content: `-# **${setting.name ?? setting.key}**\n\`\`\`${JSON.stringify(currentValue, null, 2)}\`\`\``,
             flags: MessageFlags.Ephemeral
@@ -116,16 +117,14 @@ export default {
           const setting = Settings.settingsDefinitions.find(s => s.key === settingKey);
           if (!setting) return;
 
-          if (setting.permissions?.length && !setting.permissions.some(p => checkPermission(user, p))) {
-            return;
-          }
+          const hasPerm = setting.permissions?.length ? setting.permissions.some(async p => await checkPermission(user, p)) : true;
+          if (!hasPerm) return;
 
-          const currentValue = await Settings.get(interaction.client.db, user.id, setting.key, interaction.guildId);
+          const currentValue = await Settings.get(null, user.id, setting.key, interaction.guildId);
           const modalCustomId = `modal_edit_${settingKey}_${Date.now()}`;
           const modal = createEditModal(modalCustomId, setting, currentValue);
 
           if (!modal || !modal.components?.length) {
-            // Never going to happen but ig
             await btnInt.reply({ content: `${emojis.exclamation} This setting cannot be edited with a modal.\n-# This is likely a bug, report it to us!`, flags: MessageFlags.Ephemeral });
             return;
           }
@@ -146,7 +145,7 @@ export default {
               if (isNaN(rawValue)) return;
             }
 
-            await Settings.put(interaction.client.db, user.id, setting.key, rawValue, interaction.guildId);
+            await Settings.put(null, user.id, setting.key, rawValue, interaction.guildId);
             await updateMessage();
           } catch (err) {}
           return;

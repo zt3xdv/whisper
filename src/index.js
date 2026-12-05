@@ -1,11 +1,8 @@
 import { Routes, ApplicationCommandManager, Client, GatewayIntentBits, Partials, Collection } from "discord.js";
 import { getFilesFromDir, getArgs } from "./utils/utils.js";
-import { JSONDriver } from "quick.db/out/drivers/JSONDriver.js";
-import { QuickDB } from "quick.db";
 import config from "../config.json" with { type: "json" };
 import path from "node:path";
 import { AIService } from "./services/aiService.js";
-import { AuditLogService } from "./services/auditLogService.js";
 
 process.on("unexpectedException", console.error);
 process.on("unhandledRejection", console.error);
@@ -23,11 +20,9 @@ const client = new Client({
 
 client.commands = new Collection();
 client.events = {};
-client.db = new QuickDB({ driver: new JSONDriver(path.join(import.meta.dirname, "..", "database.qdb")) });
 client.rest.setToken(config.token);
 
 client.aiService = new AIService(client);
-client.auditLogService = new AuditLogService(client);
 
 for (const file of getFilesFromDir(path.join(import.meta.dirname, "commands"))) {
   const { default: command } = await import(`file://${file}`);

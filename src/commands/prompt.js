@@ -1,5 +1,6 @@
 import { MessageFlags, ComponentType, ApplicationCommandOptionType } from "discord.js";
 import { emojis } from "../utils/emojis.js";
+import { db } from "../utils/db.js";
 
 export default {
   name: "prompt",
@@ -16,10 +17,11 @@ export default {
 
   async execute(interaction) {
     const prompt = interaction.options.getString("prompt");
+    const guildId = interaction.guild.id;
 
     try {
       if (prompt) {
-        await interaction.client.db.set("systemPrompt", prompt);
+        await db.setSystemPrompt(guildId, prompt);
 
         return await interaction.reply({
           components: [
@@ -36,7 +38,7 @@ export default {
           flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral
         });
       } else {
-        const systemPrompt = await interaction.client.db.get("systemPrompt");
+        const systemPrompt = await db.getSystemPrompt(guildId);
         
         return await interaction.reply({
           components: [

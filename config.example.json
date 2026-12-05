@@ -9,27 +9,15 @@
     "baseUrl": "server-api-plugin-base-url",
     "token": "server-api-plugin-token"
   },
-  "ai": {
-    "url": "ai-url",
-    "model": "ai-model",
-    "token": "ai-api-token",
-    "maxTokens": 512
-  },
-  "tts": {
-    "token": "eleven-labs-api-token"
-  },
-  "webSearch": {
-    "token": "tavily-web-search-token"
-  },
   "permissions": [
     {
       "type": "role",
-      "permissions": ["staff"],
+      "permissions": ["staff", "manage"],
       "id": "permissioned-role-id"
     },
     {
       "type": "user",
-      "permissions": ["staff", "..."],
+      "permissions": ["staff", "manage"],
       "id": "permissioned-user-id"
     }
   ]

@@ -1,6 +1,7 @@
 import { MessageFlags, ComponentType, ModalBuilder, TextInputBuilder, TextInputStyle, ActionRowBuilder, ButtonStyle } from "discord.js";
 import { emojis } from "../utils/emojis.js";
 import { checkPermission } from "../utils/permissions.js";
+import { db } from "../utils/db.js";
 
 const activeProcesses = new Set();
 
@@ -9,9 +10,9 @@ export default {
   description: "Manage your custom booster role",
 
   async execute(interaction) {
-    const { member, guild, client, user } = interaction;
+    const { member, guild, user } = interaction;
 
-    if (!member.premiumSince && !checkPermission(member, "staff")) {
+    if (!member.premiumSince && !(await checkPermission(member, "staff"))) {
       return interaction.reply({ 
         content: `${emojis.exclamation} Server Boost required`, 
         flags: MessageFlags.Ephemeral 
@@ -19,7 +20,7 @@ export default {
     }
 
     const getPayload = async (isDisabled = false) => {
-      const roleId = await client.db.get(`br_${guild.id}_${user.id}`);
+      const roleId = await db.getBoosterRole(guild.id, user.id);
       const role = roleId ? guild.roles.cache.get(roleId) : null;
 
       return {
@@ -71,10 +72,10 @@ export default {
       if (i.customId === "delete") {
         activeProcesses.add(user.id);
         try {
-          const roleId = await client.db.get(`br_${guild.id}_${user.id}`);
+          const roleId = await db.getBoosterRole(guild.id, user.id);
           const role = roleId ? guild.roles.cache.get(roleId) : null;
           if (role) await role.delete().catch(() => {});
-          await client.db.delete(`br_${guild.id}_${user.id}`);
+          await db.deleteBoosterRole(guild.id, user.id);
           await interaction.editReply(await getPayload());
           return i.reply({ content: `${emojis.correct} Role deleted successfully`, flags: MessageFlags.Ephemeral });
         } finally {
@@ -82,7 +83,7 @@ export default {
         }
       }
 
-      const roleId = await client.db.get(`br_${guild.id}_${user.id}`);
+      const roleId = await db.getBoosterRole(guild.id, user.id);
       const role = roleId ? guild.roles.cache.get(roleId) : null;
 
       const modal = new ModalBuilder()
@@ -156,7 +157,7 @@ export default {
         if (secondaryColor) {
           colors.secondaryColor = secondaryColor;
         }
-        const currentRoleId = await client.db.get(`br_${guild.id}_${user.id}`);
+        const currentRoleId = await db.getBoosterRole(guild.id, user.id);
         let currentRole = currentRoleId ? guild.roles.cache.get(currentRoleId) : null;
 
         if (!currentRole) {
@@ -167,7 +168,7 @@ export default {
             reason: `Booster: ${user.tag}`
           });
           await member.roles.add(newRole);
-          await client.db.set(`br_${guild.id}_${user.id}`, newRole.id);
+          await db.setBoosterRole(guild.id, user.id, newRole.id);
         } else {
           await currentRole.edit({ name, colors });
         }

@@ -1,5 +1,6 @@
 import { Events } from "discord.js";
 import { checkPermission } from "../utils/permissions.js";
+import { db } from "../utils/db.js";
 
 export default {
   id: "guildMemberUpdate",
@@ -8,15 +9,14 @@ export default {
     // This never gets fired since whisper doesn't have the intents for it
     // thats sad
     
-    if (oldMember.premiumSince && !newMember.premiumSince && !checkPermission(newMember, "staff")) {
-      const { guild, client, user } = newMember;
-      const key = `br_${guild.id}_${user.id}`;
-      const roleId = await client.db.get(key);
+    if (oldMember.premiumSince && !newMember.premiumSince && !(await checkPermission(newMember, "staff"))) {
+      const { guild, user } = newMember;
+      const roleId = await db.getBoosterRole(guild.id, user.id);
 
       if (roleId) {
         const role = await guild.roles.fetch(roleId).catch(() => null);
         if (role) await role.delete().catch(() => {});
-        await client.db.delete(key);
+        await db.deleteBoosterRole(guild.id, user.id);
       }
     }
   }

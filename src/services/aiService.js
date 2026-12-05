@@ -1,5 +1,6 @@
 import config from "../../config.json" with { type: "json" };
 import { Settings } from "../services/settings.js";
+import { db } from "../utils/db.js";
 import { truncateByChars, formatMentionsInContent } from "../utils/utils.js";
 
 export class AIService {
@@ -31,10 +32,16 @@ export class AIService {
         required: ["query"],
         additionalProperties: false
       },
-      async execute({ arguments: toolArguments }) {
+      async execute({ arguments: toolArguments, guildId }) {
         const { query } = toolArguments ?? {};
         if (!query) {
           throw new Error("Query argument is needed for web search.");
+        }
+
+        let webSearchToken = config.webSearch.token;
+        if (guildId) {
+          const configs = await this.getGuildConfigs(guildId);
+          webSearchToken = configs?.webSearchConfig?.token ?? config.webSearch.token;
         }
 
         const res = await fetch("https://api.tavily.com/search", {
@@ -43,7 +50,7 @@ export class AIService {
             "Content-Type": "application/json"
           },
           body: JSON.stringify({
-            api_key: config.webSearch.token,
+            api_key: webSearchToken,
             query,
             search_depth: "advanced",
             max_results: 2,
@@ -117,11 +124,32 @@ export class AIService {
     this.ephemeralAiProvider = { ...this.defaultEphemeralConfig };
   }
 
-  async fetchAiCompletion(messages) {
+  async getGuildConfigs(guildId) {
+    if (!guildId) return null;
+    const [aiConfig, ttsConfig, webSearchConfig] = await Promise.all([
+      db.getGuildAiConfig(guildId),
+      db.getGuildTtsConfig(guildId),
+      db.getGuildWebSearchConfig(guildId)
+    ]);
+    return { aiConfig, ttsConfig, webSearchConfig };
+  }
+
+  async fetchAiCompletion(messages, guildId = null) {
+    let aiConfig = null;
+    if (guildId && !this.ephemeralAiProvider.isCustom) {
+      const configs = await this.getGuildConfigs(guildId);
+      aiConfig = configs?.aiConfig;
+    }
+
+    const url = aiConfig?.url ?? this.ephemeralAiProvider.url;
+    const authorization = aiConfig?.token ?? this.ephemeralAiProvider.authorization;
+    const model = aiConfig?.model ?? this.ephemeralAiProvider.model;
+    const maxTokens = aiConfig?.maxTokens ?? this.ephemeralAiProvider.maxTokens;
+
     const requestBody = {
-      model: this.ephemeralAiProvider.model,
+      model,
       messages,
-      max_tokens: this.ephemeralAiProvider.maxTokens,
+      max_tokens: maxTokens,
       temperature: 0.6,
       tools: this.tools.map(({ name, description, parameters }) => ({
         type: "function",
@@ -135,16 +163,14 @@ export class AIService {
     const fetchOptions = {
       method: "POST",
       headers: {
-        ...(this.ephemeralAiProvider.authorization && {
-          Authorization: `Bearer ${this.ephemeralAiProvider.authorization}`
-        }),
+        ...(authorization && { Authorization: `Bearer ${authorization}` }),
         "Content-Type": "application/json"
       },
       body: JSON.stringify(requestBody),
       signal: AbortSignal.timeout(60_000)
     };
     if (!this.ephemeralAiProvider.isCustom) {
-      const response = await fetch(this.ephemeralAiProvider.url, fetchOptions);
+      const response = await fetch(url, fetchOptions);
       if (!response.ok) {
         const text = await response.text().catch(() => "");
         throw new Error(`Request failed: ${response.status} ${text}`.trim());
@@ -152,22 +178,22 @@ export class AIService {
       return response.json();
     }
     try {
-      const response = await fetch(this.ephemeralAiProvider.url, fetchOptions);
+      const response = await fetch(url, fetchOptions);
       if (response.ok) return response.json();
       console.warn("Failed to fetch from custom URL, resetting to default and retrying");
       this.resetEphemeralAiProvider();
-      return this.fetchAiCompletion(messages);
+      return this.fetchAiCompletion(messages, guildId);
     } catch (error) {
       if (error?.name === "TimeoutError") {
         console.warn("Custom URL timed out, resetting to default and retrying");
         this.resetEphemeralAiProvider();
-        return this.fetchAiCompletion(messages);
+        return this.fetchAiCompletion(messages, guildId);
       }
       throw error;
     }
   }
 
-  async getAiResponse(systemPrompt, context, lastMessage) {
+  async getAiResponse(systemPrompt, context, lastMessage, guildId = null) {
     const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     const currentTime = new Intl.DateTimeFormat("en-US", {
       dateStyle: "full",
@@ -193,13 +219,13 @@ export class AIService {
     ];
     let executedToolCalls = 0;
     while (true) {
-      const data = await this.fetchAiCompletion(messages);
+      const data = await this.fetchAiCompletion(messages, guildId);
       const choice = data.choices?.[0]?.message;
       const toolCalls = choice?.tool_calls ?? [];
       if (toolCalls.length && executedToolCalls < this.maxToolCalls) {
         messages.push(choice);
         for (const toolCall of toolCalls) {
-          const result = await this.executeTool(toolCall);
+          const result = await this.executeTool(toolCall, guildId);
           messages.push({
             role: "tool",
             tool_call_id: toolCall.id,
@@ -214,7 +240,7 @@ export class AIService {
     }
   }
 
-  async executeTool(toolCall) {
+  async executeTool(toolCall, guildId = null) {
     const toolName = toolCall?.function?.name;
     const tool = this.tools.find(item => item.name === toolName);
     if (!tool) {
@@ -233,7 +259,8 @@ export class AIService {
         client: this.client,
         channel: null,
         guild: null,
-        arguments: toolArguments
+        arguments: toolArguments,
+        guildId
       });
       return {
         tool: toolName,
@@ -263,7 +290,7 @@ export class AIService {
     }
   }
 
-  async sendAiAnswer(answer, targetChannel, replyToMessage = null) {
+  async sendAiAnswer(answer, targetChannel, replyToMessage = null, guildId = null) {
     if (!answer) return null;
 
     let content = answer;
@@ -273,8 +300,13 @@ export class AIService {
       const ttsText = answer.replace("%tts%", "").trim();
       if (!ttsText) return null;
       try {
+        let ttsToken = config.tts.token;
+        if (guildId) {
+          const configs = await this.getGuildConfigs(guildId);
+          ttsToken = configs?.ttsConfig?.token ?? config.tts.token;
+        }
         const { ElevenLabsClient } = await import("@elevenlabs/elevenlabs-js");
-        const ttsClient = new ElevenLabsClient({ apiKey: config.tts.token });
+        const ttsClient = new ElevenLabsClient({ apiKey: ttsToken });
         const audio = await ttsClient.textToSpeech.convertWithTimestamps("vJVaGoR08pdjX0q5ndke", {
           text: ttsText,
           languageCode: "en",
@@ -315,7 +347,7 @@ export class AIService {
     if (uniqueAuthorIds.length) {
       const aliases = await Promise.all(
         uniqueAuthorIds.map(id =>
-          Settings.get(targetChannel.client.db, id, "knownAs").catch(() => "")
+          Settings.get(null, id, "knownAs").catch(() => "")
         )
       );
       uniqueAuthorIds.forEach((id, index) => {
@@ -367,6 +399,7 @@ export class AIService {
   }
 
   async triggerAI(targetChannel, instructions, guild, systemPrompt, maxContextMessages, maxMessageLength, replyToMessage = null) {
+    const guildId = guild?.id ?? null;
     targetChannel.sendTyping().catch(() => {});
     const interval = setInterval(() => targetChannel.sendTyping().catch(() => {}), 3500);
 
@@ -374,8 +407,8 @@ export class AIService {
       const context = await this.buildContext(guild, targetChannel, maxContextMessages, maxMessageLength, replyToMessage);
       const lastContent = truncateByChars(formatMentionsInContent(instructions, { guild }), maxMessageLength);
 
-      const answer = await this.getAiResponse(systemPrompt, context, lastContent);
-      await this.sendAiAnswer(answer, targetChannel, replyToMessage);
+      const answer = await this.getAiResponse(systemPrompt, context, lastContent, guildId);
+      await this.sendAiAnswer(answer, targetChannel, replyToMessage, guildId);
 
       return true;
     } finally {

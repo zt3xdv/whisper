@@ -1,5 +1,6 @@
 import { MessageFlags, ComponentType, ApplicationCommandOptionType, ChannelType } from "discord.js";
 import { Settings } from "../services/settings.js";
+import { db } from "../utils/db.js";
 import { emojis } from "../utils/emojis.js";
 
 export default {
@@ -71,9 +72,9 @@ export default {
 
     const guildId = interaction.guild.id;
     const [whitelistedUsers, whitelistedChannels, whitelistedRoles] = await Promise.all([
-      Settings.get(interaction.client.db, null, "whitelistedUsers", guildId),
-      Settings.get(interaction.client.db, null, "whitelistedChannels", guildId),
-      Settings.get(interaction.client.db, null, "whitelistedRoles", guildId)
+      Settings.get(null, null, "whitelistedUsers", guildId),
+      Settings.get(null, null, "whitelistedChannels", guildId),
+      Settings.get(null, null, "whitelistedRoles", guildId)
     ]);
 
     if (!whitelistedChannels.includes(targetChannel.id)) {
@@ -116,9 +117,9 @@ export default {
       await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
       const [maxContextMessages, maxMessageLength, systemPrompt] = await Promise.all([
-        Settings.get(interaction.client.db, null, "maxContextMessages"),
-        Settings.get(interaction.client.db, null, "maxMessageLength"),
-        interaction.client.db.get("systemPrompt")
+        Settings.get(null, null, "maxContextMessages"),
+        Settings.get(null, null, "maxMessageLength"),
+        db.getSystemPrompt(guildId)
       ]);
 
       // Optional message ID for context
@@ -166,8 +167,6 @@ export default {
         maxMessageLength,
         referencedMessage
       );
-
-      await interaction.client.auditLogService.add(guildId, interaction.user.toString(), `Used /trigger command on ${targetChannel.toString()} with instructions: ${instructions}`);
 
       return await interaction.editReply({
         components: [

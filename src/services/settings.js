@@ -1,3 +1,5 @@
+import { db } from "../utils/db.js";
+
 export class Settings {
   static settingsDefinitions = [
     {
@@ -69,14 +71,12 @@ export class Settings {
       throw new Error(`Setting '${settingKey}' not found`)
     }
 
-    const baseKey = definition.guild && guildId
-      ? `guild_settings.${guildId}.${settingKey}`
-      : definition.guild
-      ? `guild_settings.${settingKey}`
-      : `user_settings.${userId}.${settingKey}`
-    const fullKey = path.length > 0 ? `${baseKey}.${path.join(".")}` : baseKey
-
-    let value = await client.get(fullKey)
+    let value;
+    if (definition.guild && guildId) {
+      value = await db.getGuildSetting(guildId, settingKey);
+    } else {
+      value = await db.getUserSetting(userId, settingKey, guildId);
+    }
 
     if (value === undefined || value === null) {
       if (path.length > 0) {
@@ -103,14 +103,11 @@ export class Settings {
       throw new Error(`Invalid value for setting '${settingKey}'`)
     }
 
-    const baseKey = definition.guild && guildId
-      ? `guild_settings.${guildId}.${settingKey}`
-      : definition.guild
-      ? `guild_settings.${settingKey}`
-      : `user_settings.${userId}.${settingKey}`
-    const fullKey = path.length > 0 ? `${baseKey}.${path.join(".")}` : baseKey
-
-    await client.set(fullKey, value)
+    if (definition.guild && guildId) {
+      await db.setGuildSetting(guildId, settingKey, value);
+    } else {
+      await db.setUserSetting(userId, settingKey, value, guildId);
+    }
   }
 
   static validateValue(value, definition) {
