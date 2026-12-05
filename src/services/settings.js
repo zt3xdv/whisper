@@ -158,7 +158,7 @@ export class Settings {
     const result = {}
     for (const definition of this.settingsDefinitions) {
       if (definition.guild) {
-        result[definition.key] = await this.get(client, null, definition.key, guildId)
+        result[definition.key] = await db.getGuildSetting(guildId, definition.key)
       }
     }
     return result
@@ -173,7 +173,7 @@ export class Settings {
   static async resetAllForGuild(client, guildId) {
     for (const definition of this.settingsDefinitions) {
       if (definition.guild) {
-        await this.put(client, null, definition.key, definition.defaultValue, guildId)
+        await db.setGuildSetting(guildId, definition.key, definition.defaultValue)
       }
     }
   }
