@@ -1,6 +1,7 @@
 import { Settings } from "../services/settings.js";
 import { db } from "../utils/db.js";
 import { truncateByChars, formatMentionsInContent } from "../utils/utils.js";
+import { emojis } from "../utils/emojis.js";
 
 export class AIService {
   constructor(client) {
@@ -278,9 +279,8 @@ export class AIService {
             const buffer = Buffer.from(audio.audioBase64, "base64");
             files = [{ attachment: buffer, name: "tts.opus" }];
             content = ttsText.split("\n").map(line => `-# ${line}`).join("\n");
-          } catch (error) {
-            console.error("TTS error:", error);
-            content = ttsText;
+          } catch {
+            content = `${ttsText}\n-# ${emojis.exclamation} The TTS message could not be generated`;
           }
         } else {
           content = ttsText;

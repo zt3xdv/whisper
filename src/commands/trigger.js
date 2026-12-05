@@ -183,7 +183,7 @@ export default {
         flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral
       });
     } catch (error) {
-      console.error(error);
+      const errorMsg = error?.message || "Failed to generate AI response";
       return await interaction.editReply({
         components: [
           {
@@ -191,7 +191,7 @@ export default {
             components: [
               {
                 type: ComponentType.TextDisplay,
-                content: `${emojis.wrong} Failed to generate AI response`
+                content: `${emojis.wrong} ${errorMsg}`
               }
             ]
           }

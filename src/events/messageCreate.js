@@ -48,19 +48,21 @@ export default {
         );
         return;
       } catch (error) {
-        console.error(error);
-        retryCount++;
+        const isRateLimit = error?.status === 429 || error?.code === 429 || error?.response?.status === 429;
+        const errorMsg = error?.message || "An error occurred while generating the response.";
         
-        if (retryCount > this.maxRetries) {
+        if (isRateLimit && retryCount < this.maxRetries) {
+          retryCount++;
+          const errorMessage = await message.reply(`${errorMsg}\n-# Rate limited, retrying in 5 seconds...`).catch(() => null);
+          if (errorMessage) {
+            setTimeout(() => errorMessage.delete().catch(() => {}), 5000);
+          }
+          await new Promise(r => setTimeout(r, 5000));
+        } else {
           if (!message.author.bot) {
-            await message.reply("An error occurred while generating the response.").catch(() => {});
+            await message.reply(errorMsg).catch(() => {});
           }
           return;
-        }
-        
-        const errorMessage = await message.reply("An error occurred while processing the response, retrying...\n-# This message will be deleted after 5 seconds").catch(() => null);
-        if (errorMessage) {
-          setTimeout(() => errorMessage.delete().catch(() => {}), 5000);
         }
       } finally {
         if (interval) clearInterval(interval);
