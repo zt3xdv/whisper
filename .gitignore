@@ -1,5 +1,6 @@
 config.json
-database.qdb
-whisper.db
 package-lock.json
 node_modules/
+
+# Local database
+whisper.db
